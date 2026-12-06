@@ -1,6 +1,6 @@
 'use strict';
 (function () {
-  const VERSION = '0.4.0';
+  const VERSION = '0.5.0';
   const PASS = 0.88, EXAM_N = 50, EXAM_PASS = 44, EXAM_SECS = 30 * 60;
   const LS_STATE = 'theoryB.state.v1', LS_SESSION = 'theoryB.session.v1';
 
