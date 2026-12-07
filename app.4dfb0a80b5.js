@@ -1,6 +1,6 @@
 'use strict';
 (function () {
-  const VERSION = '0.5.0';
+  const VERSION = '1.0.0';
   const PASS = 0.88, EXAM_N = 50, EXAM_PASS = 44, EXAM_SECS = 30 * 60;
   const LS_STATE = 'theoryB.state.v1', LS_SESSION = 'theoryB.session.v1';
 
@@ -66,7 +66,7 @@
 
   // ------------------------------------------------------------------ crypto & data
   let META = null, KEY = null, DATA = null;
-  const Q = {}, CHK = {}, SEC = {}, REV = {};
+  const Q = {}, CHK = {}, SEC = {}, REV = {}, CARDIMG = {};
   const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   async function getMeta() {
     if (!META) { const r = await fetch('meta.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('meta'); META = await r.json(); }
@@ -94,6 +94,7 @@
     DATA.checks.forEach(q => { CHK[q.id] = q; });
     DATA.sections.forEach(s => { SEC[s.id] = s; });
     DATA.reviews.forEach(r => { REV[r.id] = r; });
+    DATA.cards.forEach(c => { if (c.img) CARDIMG[c.img] = c; });
   }
 
   // encrypted image packs → blob URLs
@@ -358,7 +359,9 @@
       h += `<h2 style="margin:4px 0 2px">${title}</h2><p class="muted" style="margin:0 0 12px">Next: ${esc(nx.label)}</p>`;
       h += nx.btn || `<a class="btn block" href="${nx.to}">▶ Continue</a>`;
     } else {
-      h += `<h2 style="margin:4px 0 6px">Everything that is added is done 🎉</h2><p class="muted" style="margin:0">Keep practising your mistakes and flashcards${examUnlocked() ? ', or take the mock exam' : ''}.</p>`;
+      const all = DATA.sections.length >= DATA.total && DATA.reviews.length >= DATA.plan.length;
+      if (all && examUnlocked()) h += `<h2 style="margin:4px 0 6px">All ${DATA.total} sections and ${DATA.plan.length} reviews are done 🎉</h2><p class="muted" style="margin:0 0 12px">Now take the mock CBR exam – and keep practising your mistakes and the flashcards.</p><a class="btn primary block" href="#/exam">⏱️ Start the mock CBR exam</a>`;
+      else h += `<h2 style="margin:4px 0 6px">Everything that is added is done 🎉</h2><p class="muted" style="margin:0">Keep practising your mistakes and flashcards${examUnlocked() ? ', or take the mock exam' : ''}.</p>`;
     }
     h += `</div><div class="section-title">Sections & reviews</div>`;
     flowItems().forEach(it => { h += it.t === 's' ? sectionRow(it.id) : reviewRow(it.id); });
@@ -416,6 +419,7 @@
           const m = DATA.imgs[b[1]];
           return `<figure>${imgTag(b[1])}<figcaption>${fmt(b[2] || '')} ${m ? bookChip(m.p) : ''}</figcaption></figure>`;
         }
+        case 'signs': return `<div class="sgrid">${b[1].map(id => { const c = CARDIMG[id] || {}; return `<figure class="sg">${imgTag(id)}<figcaption><b>${esc(c.title || '')}</b>${fmt(c.text || '')}</figcaption></figure>`; }).join('')}</div>`;
         case 'svg': return `<figure class="svg">${DATA.svgs[b[1]] || ''}${b[2] ? `<figcaption>${fmt(b[2])}</figcaption>` : ''}</figure>`;
         case 'table': return `<div class="tbl"><table><thead><tr>${b[1].map(c => `<th>${fmt(c)}</th>`).join('')}</tr></thead><tbody>${b[2].map(r => `<tr>${r.map(c => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
         case 'tip': return `<div class="box tip"><span class="ic">⭐</span><div>${fmt(b[1])}</div></div>`;
@@ -882,15 +886,22 @@
   }
 
   // flashcards
-  let CQ = null, CFLIP = false, CFILTER = 'todo';
-  function buildDeck() { const list = CFILTER === 'todo' ? DATA.cards.filter(c => !ST.cards[c.id]) : CFILTER === 'nl' ? DATA.cards.filter(c => c.word) : DATA.cards; CQ = shuffle(list.map(c => c.id)); CFLIP = false; }
+  let CQ = null, CFLIP = false, CFILTER = 'todo', CSEC = 0;
+  function buildDeck() {
+    let list = CFILTER === 'todo' ? DATA.cards.filter(c => !ST.cards[c.id]) : CFILTER === 'nl' ? DATA.cards.filter(c => c.word) : DATA.cards;
+    if (CSEC) list = list.filter(c => c.sec === CSEC);
+    CQ = shuffle(list.map(c => c.id)); CFLIP = false;
+  }
   function renderCards() {
     setHeader('Flashcards', '#/practice'); setTab('practice');
     if (!CQ) buildDeck();
     const known = DATA.cards.filter(c => ST.cards[c.id]).length;
     const chip = (f, label) => `<button class="chip" data-act="card-filter" data-f="${f}" style="${CFILTER === f ? '' : 'opacity:.55'}">${label}</button>`;
-    let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap"><span class="muted small">${known} of ${DATA.cards.length} known</span>
-      <span>${chip('todo', 'Not known')} ${chip('nl', '🇳🇱 Dutch words')} ${chip('all', 'All')}</span></div>`;
+    const secs = [...new Set(DATA.cards.map(c => c.sec))].sort((a, b) => a - b);
+    const opts = `<option value="0">All sections</option>` + secs.map(n => `<option value="${n}" ${CSEC === n ? 'selected' : ''}>Section ${n}${n === 13 ? ' – dashboard lights' : n === 14 ? ' – all signs' : ''} (${DATA.cards.filter(c => c.sec === n).length})</option>`).join('');
+    let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap"><span class="muted small">${known} of ${DATA.cards.length} known</span>
+      <span>${chip('todo', 'Not known')} ${chip('nl', '🇳🇱 Dutch words')} ${chip('all', 'All')}</span></div>
+      <select id="card-sec" class="cardsec" aria-label="Which section">${opts}</select>`;
     if (!CQ.length) {
       h += `<div class="card empty">${CFILTER === 'todo' ? 'You know all the cards 🎉' : 'No cards'}<div class="btn-row"><button class="btn" data-act="card-filter" data-f="all">Review all</button><button class="btn" data-act="card-reset">Reset</button></div></div>`;
       view(h); return;
@@ -906,6 +917,7 @@
     view(h);
   }
   ACT.flip = () => { CFLIP = !CFLIP; renderCards(); };
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'card-sec') { CSEC = +e.target.value; buildDeck(); renderCards(); } });
   ACT['card-again'] = () => { const id = CQ.shift(); CQ.splice(Math.min(3, CQ.length), 0, id); CFLIP = false; renderCards(); };
   ACT['card-know'] = () => { ST.cards[CQ.shift()] = Date.now(); save(); CFLIP = false; renderCards(); };
   ACT['card-filter'] = el => { CFILTER = el.dataset.f; buildDeck(); renderCards(); };

@@ -251,3 +251,11 @@ figure.svg .pic{border-radius:6px}
 /* ---------- v0.2.1: page references instead of the Book viewer ---------- */
 .pref{display:inline-flex;align-items:center;gap:4px;font-size:.8rem;color:var(--muted);font-weight:600;white-space:nowrap}
 figcaption .pref{margin-left:4px}
+
+/* v1.0: sign galleries in lessons and the section filter for flashcards */
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;margin:12px 0}
+.sg{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:left;display:flex;flex-direction:column}
+.sg img{max-height:104px;width:auto;max-width:100%;margin:0 auto 6px;border-radius:6px;background:transparent}
+.sg figcaption{font-size:.78rem;line-height:1.35;color:var(--muted);margin:0;text-align:left}
+.sg figcaption b{display:block;font-size:.84rem;color:var(--text);margin-bottom:2px}
+.cardsec{width:100%;margin:0 0 10px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:.92rem}
